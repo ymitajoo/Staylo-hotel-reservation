@@ -1,0 +1,238 @@
+<!-- Every block starts with a marker line "@name". {{x}} is HTML-escaped, {{{x}}} is inserted as is. -->
+
+<!--@layout-->
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{title}} &middot; Staylo</title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<header class="top">
+  <div class="wrap bar"><a class="logo" href="/">Staylo</a><nav><a href="/">Номера</a><a href="/reviews">Отзывы</a><a href="/faq">FAQ</a>{{{nav}}}</nav></div>
+  {{{hero}}}
+</header>
+<main class="wrap">{{{flash}}}{{{content}}}</main>
+<footer class="wrap foot">Staylo &middot; Hotel Reservation System &middot; Almaty</footer>
+</body>
+</html>
+
+<!--@nav-anon-->
+<a href="/login">Sign in</a><a class="btn ghost" href="/register">Register</a>
+
+<!--@nav-user-->
+{{{admin}}}<a href="/trips">My trips</a><span class="who">{{name}}</span>
+<form method="post" action="/logout"><button class="link">Sign out</button></form>
+
+<!--@nav-admin-->
+<a href="/admin">Admin</a>
+
+<!--@flash-->
+<div class="flash {{kind}}">{{text}}</div>
+
+<!--@empty-->
+<div class="card empty">{{text}}</div>
+
+<!--@error-->
+<div class="card narrow"><h1>{{status}}</h1><p>{{message}}</p><a class="btn primary" href="/">Back to the home page</a></div>
+
+<!--@hero-->
+<div class="wrap hero"><h1>Find your next stay</h1><p>Book directly with the hotel. Cancel any time before check-in.</p></div>
+<form class="wrap search" method="get" action="/">
+  <label>Check-in<input type="date" name="checkIn" value="{{checkIn}}"></label>
+  <label>Check-out<input type="date" name="checkOut" value="{{checkOut}}"></label>
+  <label>Guests<select name="guests">{{{options}}}</select></label>
+  <button class="btn primary">Search</button>
+</form>
+
+<!--@home-->
+<h2 class="section">{{heading}}</h2>
+<div class="list">{{{cards}}}</div>
+
+<!--@room-card-->
+<article class="room">
+  <div class="photo"><img src="/static/rooms/{{photo}}.jpg" alt="{{type}} room #{{number}}" loading="lazy"><span>{{type}}</span></div>
+  <div class="info">
+    <h3>{{type}} room <small>#{{number}}</small></h3>
+    <p>{{blurb}}</p><p class="muted">{{description}}</p>
+    <ul class="chips"><li>Up to {{capacity}} guests</li><li>Free cancellation</li><li>Online demo payment</li></ul>
+  </div>
+  <div class="buy">
+    <div class="muted">{{rateLabel}}</div><div class="price">{{price}}<small> / night</small></div>
+    <div class="muted">{{total}}</div>
+    <div class="season">{{season}}</div>
+    <a class="btn primary" href="{{link}}">Reserve</a>
+  </div>
+</article>
+
+<!--@login-->
+<div class="card narrow"><h1>Sign in</h1>
+  <form class="form" method="post" action="/login">
+    <input type="hidden" name="next" value="{{next}}">
+    <label>Email<input type="email" name="email" required autofocus></label>
+    <label>Password<input type="password" name="password" required></label>
+    <button class="btn primary wide">Sign in</button>
+  </form>
+  <p class="muted">New to Staylo? <a href="/register">Create an account</a></p>
+  <p class="hint">Demo administrator: admin@hotel.com / admin123</p>
+</div>
+
+<!--@register-->
+<div class="card narrow"><h1>Create an account</h1>
+  <form class="form" method="post" action="/register">
+    <label>Full name<input type="text" name="name" required autofocus></label>
+    <label>Email<input type="email" name="email" required></label>
+    <label>Phone<input type="text" name="phone"></label>
+    <label>Password (at least 6 characters)<input type="password" name="password" minlength="6" required></label>
+    <button class="btn primary wide">Register</button>
+  </form>
+  <p class="muted">Already have an account? <a href="/login">Sign in</a></p>
+</div>
+
+<!--@book-->
+<h1>Complete your booking</h1>
+<form class="grid2" method="get" action="/book">
+  <input type="hidden" name="room" value="{{room}}">
+  <section class="card form">
+    <h3>Your stay</h3>
+    <div class="row">
+      <label>Check-in<input type="date" name="checkIn" value="{{checkIn}}" onchange="this.form.submit()"></label>
+      <label>Check-out<input type="date" name="checkOut" value="{{checkOut}}" onchange="this.form.submit()"></label>
+    </div>
+    <fieldset><legend>Extras <span class="tag">Decorator</span></legend>{{{extras}}}</fieldset>
+  </section>
+  <aside class="card summary">
+    <div class="photo"><img src="/static/rooms/{{photo}}.jpg" alt="{{type}} room #{{number}}" loading="lazy"><span>{{type}}</span></div>
+    <h3>{{type}} room #{{number}}</h3>
+    <p class="muted">{{nights}} &middot; {{checkIn}} &rarr; {{checkOut}}</p>
+    <p>{{details}}</p>
+    <div class="season">{{season}}</div>
+    <div class="total"><span>Total</span><strong>{{total}}</strong></div>
+    {{{warning}}}
+    <button class="btn primary wide" formmethod="post" formaction="/book" {{disabled}}>Confirm booking</button>
+  </aside>
+</form>
+
+<!--@extra-->
+<label class="check"><input type="checkbox" name="service" value="{{id}}" {{checked}} onchange="this.form.submit()"> {{name}} <span class="muted">{{price}}</span></label>
+
+<!--@trips-->
+<h1>My trips</h1>
+<div class="list">{{{items}}}</div>
+
+<!--@trip-->
+<article class="room">
+  <div class="photo"><img src="/static/rooms/{{photo}}.jpg" alt="{{type}} room #{{number}}" loading="lazy"><span>#{{id}}</span></div>
+  <div class="info">
+    <h3>{{type}} room #{{number}} {{{badge}}}</h3>
+    <p>{{checkIn}} &rarr; {{checkOut}} &middot; {{nights}} night(s)</p>
+    <p class="muted">Extras: {{extras}}</p><p class="muted">Payment: {{payment}}</p>
+  </div>
+  <div class="buy"><div class="price">{{total}}</div>{{{action}}}</div>
+</article>
+
+<!--@badge-->
+<span class="badge {{cls}}">{{text}}</span>
+
+<!--@btn-->
+<form method="post" action="{{url}}" onsubmit="{{confirm}}"><button class="btn sm {{style}}">{{label}}</button></form>
+
+<!--@tab-->
+<a href="{{url}}" class="{{cls}}">{{label}}</a>
+
+<!--@admin-home-->
+<h1>Admin</h1>
+<div class="stats">
+  <div class="card stat"><b>{{users}}</b>Users</div>
+  <div class="card stat"><b>{{rooms}}</b>Rooms</div>
+  <div class="card stat"><b>{{reservations}}</b>Reservations</div>
+  <div class="card stat"><b>{{active}}</b>Active stays</div>
+  <div class="card stat"><b>{{revenue}}</b>Booked revenue</div>
+</div>
+<div class="grid2">
+  <section class="card"><h3>Pricing mode <span class="tag">Strategy</span></h3>
+    <form class="form" method="post" action="/admin/pricing"><select name="mode">{{{modes}}}</select><button class="btn primary">Apply</button></form>
+    <p class="muted">Used for every price shown to guests and for new bookings.</p></section>
+  <section class="card"><h3>Notifications <span class="tag">Observer</span></h3><ul class="feed">{{{feed}}}</ul></section>
+</div>
+
+<!--@table-->
+<div class="card"><div class="table-wrap"><table><thead><tr>{{{head}}}</tr></thead><tbody>{{{rows}}}</tbody></table></div></div>
+
+<!--@res-row-->
+<tr><td>{{id}}</td><td>{{guest}}</td><td>#{{room}}</td><td>{{checkIn}} &rarr; {{checkOut}}</td><td>{{total}}</td><td>{{{badge}}}</td><td class="actions">{{{actions}}}</td></tr>
+
+<!--@room-row-->
+<tr><td>{{number}}</td><td>{{type}}</td><td>{{capacity}}</td><td>{{price}}</td><td class="actions">{{{actions}}}</td></tr>
+
+<!--@user-row-->
+<tr><td>{{name}}</td><td>{{email}}</td><td>{{phone}}</td><td>{{{badge}}}</td><td class="actions">{{{actions}}}</td></tr>
+
+<!--@room-form-->
+<section class="card"><h3>Add a room <span class="tag">Factory Method</span></h3>
+  <form class="form row" method="post" action="/admin/rooms">
+    <label>Type<select name="type">{{{types}}}</select></label>
+    <label>Room number<input type="number" name="number" min="1" required></label>
+    <button class="btn primary">Add room</button>
+  </form>
+</section>
+
+
+<!--@location-->
+<section class="card location">
+  <h2>Где находится Staylo?</h2>
+  <p><b>Байзак-Центр</b>, Алматы, проспект Абая, 52В (угол улицы Байзакова).</p>
+  <p class="muted">Рядом находится станция метро «Театр имени Мухтара Ауэзова».</p>
+  <div class="map"><iframe title="Карта: Байзак-Центр, Алматы" src="https://www.google.com/maps?q=Bayzak%20Business%20Center%2C%20Abay%2052V%2C%20Almaty&output=embed" loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe></div>
+  <p><a href="https://www.google.com/maps/search/?api=1&query=Bayzak+Business+Center+Almaty+Abay+52V" target="_blank" rel="noopener">Открыть маршрут на карте</a></p>
+</section>
+
+<!--@home-reviews-->
+<section class="reviews-preview"><h2>Отзывы гостей</h2>{{{items}}}<a class="btn" href="/reviews">Все отзывы</a></section>
+
+<!--@payment-->
+<section class="card narrow">
+  <h1>Оплата бронирования #{{id}}</h1>
+  <p>Сумма к оплате: <strong class="price">{{total}}</strong></p>
+  <p>Статус: <b>{{status}}</b></p>
+  <div class="hint">Демонстрационный режим. Настоящие деньги не списываются. Для реальных платежей требуется подключить платёжный сервис.</div>
+  <form class="form" method="post" action="/payment/{{id}}">
+    <label>Способ оплаты<select name="method"><option>Bank card (demo)</option><option>Kaspi (demo)</option></select></label>
+    <button class="btn primary wide" {{paid}}>Оплатить (тестовый режим)</button>
+  </form>
+  <p><a href="/trips">Перейти к моим бронированиям</a></p>
+</section>
+
+<!--@review-form-->
+<section class="card">
+  <h2>Оставить отзыв</h2>
+  <form class="form" method="post" action="/reviews">
+    <input type="hidden" name="reservation" value="{{id}}">
+    <label>Оценка<select name="rating" required><option value="5">5 — Отлично</option><option value="4">4 — Хорошо</option><option value="3">3 — Нормально</option><option value="2">2 — Плохо</option><option value="1">1 — Очень плохо</option></select></label>
+    <label>Ваш отзыв<textarea name="comment" maxlength="1000" rows="4" required></textarea></label>
+    <button class="btn primary">Опубликовать отзыв</button>
+  </form>
+</section>
+
+<!--@reviews-->
+<h1>Отзывы наших гостей</h1>
+<div class="list">{{{items}}}</div>
+
+<!--@review-item-->
+<article class="card review-item">
+  <div class="review-head"><b>{{name}}</b><span class="stars">{{stars}}</span></div>
+  <p>{{comment}}</p><small class="muted">{{date}}</small>
+</article>
+
+<!--@faq-->
+<h1>Часто задаваемые вопросы</h1>
+<div class="faq">
+  <details open><summary>Как забронировать номер?</summary><p>Выберите даты заезда и выезда, количество гостей, затем нажмите «Забронировать» и войдите в аккаунт.</p></details>
+  <details><summary>Как оплатить бронирование?</summary><p>После создания бронирования откроется страница тестовой онлайн-оплаты. Сейчас это демонстрация: реальные деньги не списываются.</p></details>
+  <details><summary>Можно ли отменить бронирование?</summary><p>Да. Откройте раздел «Мои бронирования» и нажмите «Отменить», если бронирование ещё не завершено.</p></details>
+  <details><summary>Когда можно оставить отзыв?</summary><p>После завершения проживания и оформления выезда (Check-out) в системе.</p></details>
+  <details><summary>Где находится отель?</summary><p>В демонстрационном проекте указан адрес Байзак-Центра: Алматы, проспект Абая, 52В.</p></details>
+  <details><summary>Какие удобства есть в номерах?</summary><p>Комплектация зависит от категории номера. Подробности указаны в карточке каждого номера.</p></details>
+</div>
