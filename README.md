@@ -1,118 +1,153 @@
-# Staylo - Hotel Reservation System
+# Staylo · Hotel Reservation System
 
-A small "mini Booking" site: guests search rooms, book them and manage their trips; an administrator runs the hotel.
-Java 17 back end, server-rendered HTML + CSS, SQLite (JDBC), JUnit 5 + Mockito. No web framework.
+Staylo is a Java web application for a single hotel. Guests search by date and party size, compare rates and book a room with optional services. Staff manage availability, pricing and the reservation lifecycle from an admin dashboard.
 
-## Run
+**Java 17** · **Maven** · **SQLite via JDBC** · **Server-rendered HTML and CSS** · **JUnit 5 and Mockito**
+
+| Standard · up to 2 guests | Deluxe · up to 3 guests | Suite · up to 4 guests |
+| :---: | :---: | :---: |
+| ![Standard room with a desk and mountain view](src/main/resources/static/rooms/102.jpg) | ![Deluxe room with a balcony and seating area](src/main/resources/static/rooms/201.jpg) | ![Suite with a separate living area](src/main/resources/static/rooms/301.jpg) |
+| **$50** base · **$65** summer | **$90** base · **$117** summer | **$150** base · **$195** summer |
+
+Rates are per night in USD. The six rooms use locally stored, generated images for this academic demo.
+
+[Quick start](#quick-start) · [Booking demo](#booking-demo) · [Design patterns](#design-patterns) · [Database](#database) · [Tests](#tests)
+
+## Quick start
+
+Use **JDK 17 or 21** and **Maven 3.9.x**. The first build needs internet access to download dependencies. SQLite runs inside the application.
+
+1. [Download the ZIP](https://github.com/ymitajoo/staylo-hotel-reservation/archive/refs/heads/main.zip) and extract it, or clone the repository.
+2. Open the directory containing [pom.xml](pom.xml). In IntelliJ IDEA, load the Maven project, select the JDK and run [Main.java](src/main/java/com/hotel/Main.java). From a terminal, run the following command instead.
+
+   ```bash
+   mvn compile exec:java
+   ```
+
+3. Open [localhost:8080](http://localhost:8080). On a fresh start, Staylo creates `hotel.db` in the working directory, initializes the schema and adds six rooms, three extra services and a demo administrator.
+
+**Port already in use?** Stop the previous instance or run the command below and open [localhost:9090](http://localhost:9090). In IntelliJ, the equivalent VM option is `-Dhotel.port=9090`.
 
 ```bash
-mvn test                 # run all tests
-mvn compile exec:java    # start the site, then open http://localhost:8080
+mvn "-Dhotel.port=9090" compile exec:java
 ```
 
-Another port: `-Dhotel.port=9090`. The database file `hotel.db` is created next to the project on first start
-(delete it to start from scratch). In IntelliJ IDEA just run `Main.main()`.
+| Role | Access | Actions |
+| --- | --- | --- |
+| Visitor | Open the home page | Search for rooms, read reviews and view the map and FAQ |
+| Guest | Choose **Register** and create a test account | Reserve a room, simulate payment, manage trips and review a completed stay |
+| Administrator | `admin@hotel.com` / `admin123` on a fresh database | Manage reservations, rooms and users, switch pricing rules and view notifications |
 
+Use the demo credentials only in a local development environment.
 
-## Added features
- 
-- Seasonal pricing is active at startup. June through August nights cost 30% more. Search shows the average nightly rate and full room total. Admin pricing overrides last until restart.
-- Six generated room images are bundled in src/main/resources/static/rooms. Replace the matching JPEG to use an actual photo.
+## Booking demo
 
-- **Room details:** each room card shows a fuller description of Standard, Deluxe and Suite categories. Descriptions are sample content for this academic demo.
-- **Guest reviews:** signed-in guests can publish one rating and comment after their reservation reaches `CHECKED_OUT`. Reviews are stored in SQLite and displayed on `/reviews`.
-- **Online payment demo:** a booking opens `/payment/{id}`. The guest can select a demo bank-card or Kaspi option; payment status is stored in the `payments` table. **This is a simulator only: it does not connect to a bank and does not charge real money.** A real payment gateway requires a merchant account, provider SDK/API credentials, HTTPS and verified payment callbacks.
-- **Hotel address and map:** the location section shows Bayzak Business Center, 52V Abay Avenue, Almaty, with an embedded Google map.
-- **FAQ:** `/faq` contains answers about booking, payment, cancellation, reviews and location.
+**Can one reservation include both regular and summer rates?** Yes. The system prices each night separately and excludes the check-out date.
 
-New database tables are created automatically on next startup: `reviews` and `payments`. Existing hotel.db data is preserved.
+1. Sign in as a guest. Search for **May 31 to June 2** in a year with an available Standard room. Keep the default seasonal pricing mode.
+2. The search result shows **$57.50 per night on average** and **$115 for two nights**. Select **Reserve**, then add breakfast and an airport transfer.
 
-## Accounts
+   | Charge | Calculation | Amount |
+   | --- | --- | ---: |
+   | May 31 | Standard base rate | $50.00 |
+   | June 1 | $50 × 1.30 | $65.00 |
+   | Breakfast | $15 × 2 nights | $30.00 |
+   | Airport transfer | $30 once per stay | $30.00 |
+   | **Booking total** | | **$175.00** |
 
-| Role | Sign in with | Can do |
-|------|--------------|--------|
-| Administrator | `admin@hotel.com` / `admin123` (created on first start) | everything below plus the **Admin** area: overview, all reservations (confirm, check in, check out, cancel, delete), rooms (add, delete), users, pricing mode, notifications |
-| Guest | any account made on the **Register** page | search rooms, see the price breakdown, book, make a demo payment, see **My trips**, cancel own bookings, and review completed stays |
-| Visitor | no account | browse and search rooms |
+3. Confirm the booking and try the simulated payment. **My trips** shows payment status separately from reservation status. A payment leaves the reservation pending until an administrator confirms it.
+4. In a private browser window, sign in as the administrator. Confirm the reservation, check the guest in and then check the guest out. Return to the guest window and refresh **My trips** to leave a review.
 
-Passwords are stored as salted PBKDF2 hashes, sessions are random ids in an HttpOnly cookie, and every guest/admin page
-is checked on the server (a guest gets 403 on admin pages and cannot touch someone else's reservation).
+### Pricing rules
 
-## Project layout
+The administrator selects **one** active strategy. Seasonal and weekend surcharges do not stack. A change affects new quotes and bookings. Existing reservations retain their saved totals.
 
+| Mode | Rule |
+| --- | --- |
+| Seasonal (startup default) | Add 30% for nights starting June 1 through August 31 |
+| Weekend | Add 20% for Friday and Saturday nights |
+| Regular | Use the base rate every night |
+
+The [price calculator](src/main/java/com/hotel/pricing/PriceCalculator.java) applies extras after calculating the room charge. Breakfast is billed per night. The airport transfer ($30) and SPA ($60) are billed once per stay.
+
+### Reservation lifecycle
+
+```mermaid
+stateDiagram-v2
+    [*] --> PENDING
+    PENDING --> CONFIRMED : Confirm
+    CONFIRMED --> CHECKED_IN : Check in
+    CHECKED_IN --> CHECKED_OUT : Check out
+    PENDING --> CANCELLED : Cancel
+    CONFIRMED --> CANCELLED : Cancel
+    CHECKED_OUT --> [*]
+    CANCELLED --> [*]
 ```
-domain/      Guest (account + role), Room, Reservation, ReservationBuilder ...
-state/       reservation life cycle                 pricing/    Strategy + PriceCalculator
-decorator/   price of extras                        factory/    room creators
-observer/    events + notification feed             security/   PasswordHasher
-repository/  interfaces + JDBC implementations      db/         Singleton connection, schema loader
-service/     GuestService, RoomService, BookingService (business rules)
-web/         WebServer (HTTP, routing, sessions) + Site (all pages)
-resources/   schema.sql, templates.html (all page HTML), static/style.css
-```
 
-## Design patterns (8)
+Each [state class](src/main/java/com/hotel/state) permits only its valid actions. For example, checking in a pending reservation raises an error and leaves the reservation unchanged.
 
-| # | Type | Pattern | Where | Real problem it solves |
-|---|------|---------|-------|------------------------|
-| 1 | Creational | Factory Method | `factory/RoomCreator` + `Standard/Deluxe/SuiteRoomCreator` | Each room type has its own price and capacity; callers must not hard-code them. New type = new subclass. |
-| 2 | Creational | Builder | `domain/ReservationBuilder` | Reservation has required and optional parts and must be consistent (dates). Also rebuilds objects from DB rows. |
-| 3 | Creational | Singleton | `db/DatabaseConnection` | One shared SQLite connection (see below). |
-| 4 | Structural | Decorator | `decorator/*` | Any combination of extras (breakfast, transfer, SPA) adds cost and description to the price without subclass explosion; the booking page shows the chain. |
-| 5 | Structural | Repository | `repository/*` | All SQL is isolated; services depend on interfaces only. |
-| 6 | Behavioral | Strategy | `pricing/*` | Price rules (regular, weekend, high season) are swappable at runtime by the admin. |
-| 7 | Behavioral | State | `state/*`, `domain/Reservation` | Reservation life cycle; illegal transitions are impossible by construction. |
-| 8 | Behavioral | Observer | `observer/*` | Email and audit log react to status changes without `BookingService` knowing them; the admin overview shows them live. |
+## Design patterns
 
-Small labels in the UI (STRATEGY, OBSERVER, DECORATOR, FACTORY METHOD) point at where a pattern is used. Every pattern is also marked in the code with a `Pattern: ...` comment.
+The project uses **seven Gang of Four (GoF) patterns** and the **Repository** pattern for data access.
 
-## SOLID: where to point
+| Pattern | Category | Implementation and purpose |
+| --- | --- | --- |
+| [Factory Method](src/main/java/com/hotel/factory/RoomCreator.java) | Creational | `createRoom()` validates the room number. Subclasses implement `createRoomType()` to supply the price and capacity. |
+| [Builder](src/main/java/com/hotel/domain/ReservationBuilder.java) | Creational | Collects guest, room, dates, selected services and total before building a reservation. |
+| [Singleton](src/main/java/com/hotel/db/DatabaseConnection.java) | Creational | Gives the application one shared SQLite connection. The entry point passes it to the repositories. |
+| [Decorator](src/main/java/com/hotel/decorator) | Structural | Wraps a room stay with per-night or per-stay services. Each wrapper extends the description and price. |
+| [Strategy](src/main/java/com/hotel/pricing) | Behavioral | Lets the administrator change the nightly pricing algorithm without changing the booking workflow. |
+| [State](src/main/java/com/hotel/state) | Behavioral | Delegates reservation actions to the current state and rejects invalid transitions. |
+| [Observer](src/main/java/com/hotel/observer) | Behavioral | Sends reservation events to the audit and simulated email observers. Both write to the admin feed. |
 
-- **S**: services own business rules, `Jdbc*Repository` only persistence, `Site` only pages, `PriceCalculator` only prices.
-- **O**: new pricing rule = new `PricingStrategy`; new room type = new `RoomCreator`; new reaction to events = new `ReservationObserver`; a new page = a new route in `Site`.
-- **L**: any `PricingStrategy`, `ReservationState`, `PricedItem` or `ReservationObserver` can replace another.
-- **I**: small interfaces (`ReservationObserver` has one method; repositories are split per entity).
-- **D**: services receive repository *interfaces* through constructors; `Main` is the only place that knows the `Jdbc*` classes.
+[Repository](src/main/java/com/hotel/repository) is a separate data access pattern. For example, [BookingService](src/main/java/com/hotel/service/BookingService.java) asks `ReservationRepository` whether dates overlap. [JdbcReservationRepository](src/main/java/com/hotel/repository/JdbcReservationRepository.java) implements the SQL query.
+
+### How a booking moves through the application
+
+[Site](src/main/java/com/hotel/web/Site.java) reads the form and calls `BookingService.book()`. The service checks the dates and room availability, calculates the total, builds the reservation and saves it. Only after the save does it publish the event to observers.
+
+The [HTML templates](src/main/resources/templates.html) and [stylesheet](src/main/resources/static/style.css) define the interface. [WebServer](src/main/java/com/hotel/web/WebServer.java) handles HTTP routing and sessions using the JDK HTTP server.
+
+### SOLID principles
+
+| Principle | Example in Staylo |
+| --- | --- |
+| Single responsibility | `PriceCalculator` calculates quotes. `BookingService` coordinates bookings. JDBC repositories persist records. |
+| Open/closed | A new rate rule can implement `PricingStrategy` and be registered in the admin selector without changing the calculator. |
+| Liskov substitution | All pricing strategies accept a room type and a night and return a monetary rate under the same contract. |
+| Interface segregation | Observers implement one callback. Room, guest and reservation repositories expose separate operations. |
+| Dependency inversion | `BookingService` receives repository interfaces through its constructor. `Main` supplies the JDBC implementations. |
 
 ## Database
 
-SQLite, schema in `src/main/resources/schema.sql`, 8 tables:
+The [SQLite schema](src/main/resources/schema.sql) defines eight tables.
 
-```
-guests(id PK, name, email UNIQUE, phone, password_hash, role)         -- the accounts
-room_types(id PK, name UNIQUE, base_price, capacity)
-rooms(id PK, number UNIQUE, room_type_id FK -> room_types)
-services(id PK, name UNIQUE, price, billing)
-reservations(id PK, guest_id FK, room_id FK, check_in, check_out, status, total_price)
-reservation_services(reservation_id FK, service_id FK, PK(reservation_id, service_id))\nreviews(id PK, reservation_id UNIQUE FK, guest_id FK, rating, comment, created_at)\npayments(id PK, reservation_id UNIQUE FK, guest_id FK, status, method, paid_at)
-```
-
-3NF: price and capacity depend on the room *type*, so they live in `room_types`; the many-to-many link between reservations and services has its own table. CRUD exists for guests, rooms, reservations and services. No SQL outside `repository/` and `db/`.
-
-## Why a Singleton for the connection (and not a pool)
-
-SQLite allows one writer at a time, so more connections give no speed-up and only cause "database is locked"; the site handles one request at a time on purpose. A pool (HikariCP) is the better choice with PostgreSQL/MySQL and concurrent users, but here it would add a dependency for no benefit. Only `Main` calls `getInstance()`; repositories get the `Connection` through their constructor and tests use their own in-memory connections.
+| Tables | Responsibility |
+| --- | --- |
+| `guests` | Guest and administrator accounts, roles and password hashes |
+| `room_types`, `rooms` | Shared price and capacity for each type, plus numbered rooms |
+| `reservations` | Guest, room, dates, lifecycle status and the total recorded at booking |
+| `services`, `reservation_services` | Service prices, billing rules and the many-to-many link to reservations |
+| `payments`, `reviews` | At most one demo payment record and one review per reservation |
 
 ## Tests
 
-| Test class | Proves |
-|------------|--------|
-| `PricingStrategyTest`, `PriceCalculatorTest` | Strategy, Decorator |
-| `ReservationStateTest` | State |
-| `ReservationBuilderTest` | Builder |
-| `RoomCreatorTest` | Factory Method |
-| `ReservationObserverTest`, `NotificationFeedTest` | Observer |
-| `DatabaseConnectionTest` | Singleton |
-| `GuestRepositoryTest`, `ReservationRepositoryTest` | Repository (CRUD, joins, overlap query, cascade) |
-| `PasswordHasherTest`, `GuestServiceTest` | Passwords, sign-up, sign-in, roles |
-| `BookingServiceTest` | all patterns together |
-| `WebServerTest` | the whole site over real HTTP: sign-in rules, booking, admin actions, escaping |
+Run the suite from the project root.
 
-Every test gets a fresh in-memory database (`TestDb`).
+```bash
+mvn test
+```
 
-## Limitations
+The current suite contains **62 tests**. Three useful starting points are listed below.
 
-- Money is shown in `$`; there is no payment step (guests "pay at the hotel").
-- Sessions live in memory: restarting the server signs everybody out.
-- No CSRF tokens (the session cookie is `SameSite=Lax`, which blocks cross-site form posts in modern browsers).
-- Room photos are CSS gradients, not real pictures.
+| Test | What it checks |
+| --- | --- |
+| [WebServerTest](src/test/java/com/hotel/WebServerTest.java) | HTTP requests, access control, room images and totals across both summer boundaries |
+| [PriceCalculatorTest](src/test/java/com/hotel/PriceCalculatorTest.java) | Combining pricing strategies with per-night and per-stay extras |
+| [BookingServiceTest](src/test/java/com/hotel/BookingServiceTest.java) | Overlapping reservations, status changes and observer events |
+
+## Demo limitations
+
+- The payment page simulates a card or Kaspi payment. It never transfers money. Email notifications appear in the admin feed.
+- Sessions and the selected pricing mode are held in memory. Restarting signs users out and restores seasonal pricing. SQLite preserves bookings.
+- The server processes requests sequentially and shares a single SQLite connection. This design suits a local classroom demo. Public deployment would require separate security and concurrency work.
